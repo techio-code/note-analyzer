@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>note記事解剖グラフ | あなたの記事パターンを可視化</title>
+  <meta name="description" content="noteユーザー名を入力するだけで、いいね数・投稿曜日・時間帯・タイトル文字数などを自動分析。あなただけの投稿法則を発見しよう。">
+  <meta property="og:title" content="note記事解剖グラフ">
+  <meta property="og:description" content="noteユーザー名を入力するだけで記事パターンを可視化。バズりやすい曜日・時間帯がわかる。">
+  <meta property="og:type" content="website">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --white:         #FFFFFF;
+      --bg:            #FAFAFA;
+      --surface:       #FFFFFF;
+      --border:        #E5E7EB;
+      --border-strong: #D1D5DB;
+
+      --ink-1:         #0A0A0A;
+      --ink-2:         #374151;
+      --ink-3:         #6B7280;
+      --ink-4:         #9CA3AF;
+
+      --brand:         #6C63FF;
+      --brand-dim:     rgba(108,99,255,0.08);
+      --brand-mid:     rgba(108,99,255,0.35);
+
+      --cta-bg:        #0A0A0A;
+      --cta-hover:     #1F2937;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background-color: var(--bg);
+      color: var(--ink-1);
+      font-family: 'Noto Sans JP', sans-serif;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ========== NAVBAR ========== */
+    .navbar {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .navbar-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 32px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .navbar-logo-mark {
+      width: 24px;
+      height: 24px;
+      background: var(--brand);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .navbar-logo-mark svg {
+      width: 14px;
+      height: 14px;
+      fill: none;
+      stroke: #fff;
+      stroke-width: 2;
+      stroke-linecap: round;
+    }
+
+    .navbar-brand {
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+      color: var(--ink-1);
+    }
+
+    /* ========== HERO ========== */
+    .landing-hero {
+      background: var(--white);
+      background-image: radial-gradient(ellipse at 100% 0%, rgba(108,99,255,0.07) 0%, transparent 55%);
+      padding: 80px 32px 80px;
+    }
+
+    .hero-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 55fr 45fr;
+      gap: 48px;
+      align-items: center;
+    }
+
+    /* === Hero Left === */
+    .hero-left {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .hero-eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--brand);
+      text-transform: uppercase;
+      margin-bottom: 20px;
+    }
+
+    .hero-headline {
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      font-weight: 900;
+      font-size: clamp(40px, 5vw, 56px);
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      color: var(--ink-1);
+      margin-bottom: 20px;
+    }
+
+    .hero-sub {
+      font-size: 17px;
+      line-height: 1.7;
+      color: var(--ink-3);
+      max-width: 420px;
+      margin-bottom: 32px;
+    }
+
+    /* === Search Form === */
+    .search-form {
+      display: flex;
+      gap: 0;
+      border: 1.5px solid var(--border-strong);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--white);
+      transition: border-color 0.15s, box-shadow 0.15s;
+      max-width: 480px;
+    }
+
+    .search-form:focus-within {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px var(--brand-dim);
+    }
+
+    .search-prefix {
+      padding: 0 16px;
+      background: var(--bg);
+      border-right: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      font-size: 13px;
+      color: var(--ink-3);
+      font-family: 'JetBrains Mono', monospace;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    #usernameInput {
+      flex: 1;
+      min-width: 0;
+      padding: 0 16px;
+      height: 48px;
+      border: none;
+      outline: none;
+      font-size: 15px;
+      color: var(--ink-1);
+      font-family: 'Noto Sans JP', sans-serif;
+      background: transparent;
+    }
+
+    #usernameInput::placeholder {
+      color: var(--ink-4);
+    }
+
+    #analyzeBtn {
+      height: 48px;
+      padding: 0 24px;
+      background: var(--cta-bg);
+      color: #fff;
+      border: none;
+      border-radius: 0;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: 'Noto Sans JP', sans-serif;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    #analyzeBtn:hover { background: var(--cta-hover); }
+    #analyzeBtn:active { background: #111827; }
+    #analyzeBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .hero-hint {
+      margin-top: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--ink-4);
+      letter-spacing: 0.02em;
+    }
+
+    /* === Hero Right: Preview Card === */
+    .hero-right {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.06), 0 1px 4px rgba(0,0,0,0.04);
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .preview-header {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 20px;
+    }
+
+    .preview-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border-strong);
+      display: inline-block;
+    }
+
+    .preview-window-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--ink-3);
+      margin-left: 4px;
+    }
+
+    .preview-stat {
+      margin-bottom: 20px;
+    }
+
+    .preview-label {
+      display: block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-4);
+      margin-bottom: 4px;
+    }
+
+    .preview-value {
+      display: block;
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      font-weight: 900;
+      font-size: 28px;
+      letter-spacing: -0.02em;
+      color: var(--brand);
+      line-height: 1;
+    }
+
+    .preview-sub {
+      display: block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--ink-4);
+      margin-top: 4px;
+    }
+
+    .preview-chart {
+      width: 100%;
+      display: block;
+      margin-bottom: 16px;
+    }
+
+    .preview-footer {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--ink-4);
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      text-align: center;
+    }
+
+    /* ========== STATS BAR ========== */
+    .stats-bar {
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      background: var(--white);
+      overflow-x: auto;
+    }
+
+    .stat-item {
+      flex: 1;
+      min-width: 140px;
+      padding: 28px 32px;
+      border-top: 2px solid transparent;
+      transition: background 0.15s;
+    }
+
+    .stat-item + .stat-item {
+      border-left: 1px solid var(--border);
+    }
+
+    .stat-item.highlight {
+      background: var(--brand-dim);
+      border-top-color: var(--brand);
+    }
+
+    .stat-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-4);
+      margin-bottom: 8px;
+    }
+
+    .stat-value {
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      font-weight: 900;
+      font-size: clamp(24px, 3vw, 36px);
+      color: var(--ink-1);
+      line-height: 1;
+      letter-spacing: -0.02em;
+    }
+
+    /* ========== RESULT HEADER ========== */
+    .result-header-bar {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 24px 32px;
+    }
+
+    .result-header-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .result-username {
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      font-weight: 900;
+      font-size: 22px;
+      color: var(--ink-1);
+      letter-spacing: -0.01em;
+    }
+
+    .result-username span {
+      color: var(--brand);
+    }
+
+    .result-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      color: var(--ink-4);
+      border: 1px solid var(--border);
+      padding: 3px 10px;
+      border-radius: 8px;
+    }
+
+    /* ========== CHARTS AREA ========== */
+    .charts-section {
+      background: var(--bg);
+      padding: 48px 40px 64px;
+    }
+
+    .charts-section-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+    }
+
+    .section-heading {
+      margin-bottom: 24px;
+    }
+
+    .section-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink-4);
+      margin-bottom: 6px;
+    }
+
+    .section-title {
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      font-weight: 700;
+      font-size: 20px;
+      color: var(--ink-1);
+      letter-spacing: -0.01em;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+
+    .chart-card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px 28px 24px;
+      transition: box-shadow 0.2s;
+    }
+
+    .chart-card:hover {
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+    }
+
+    .chart-card.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .chart-header {
+      margin-bottom: 20px;
+    }
+
+    .chart-title {
+      font-family: 'Zen Kaku Gothic New', sans-serif;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--ink-1);
+      margin-bottom: 4px;
+    }
+
+    .chart-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--ink-4);
+      letter-spacing: 0.05em;
+    }
+
+    .chart-wrap {
+      position: relative;
+    }
+
+    /* ========== LOADING ========== */
+    #loadingSection {
+      display: none;
+    }
+
+    .loading-wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 80px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, #F3F4F6 0%, #E9EAEC 50%, #F3F4F6 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.4s ease-in-out infinite;
+      border-radius: 8px;
+    }
+
+    .skeleton-stats {
+      width: 100%;
+      height: 92px;
+    }
+
+    .skeleton-charts {
+      width: 100%;
+      height: 260px;
+      margin-top: 4px;
+    }
+
+    @keyframes shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .loading-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--ink-4);
+      letter-spacing: 0.06em;
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--border);
+      border-top-color: var(--brand);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ========== ERROR ========== */
+    #errorSection {
+      display: none;
+    }
+
+    .error-wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 48px 32px;
+    }
+
+    .error-card {
+      border-left: 3px solid #EF4444;
+      background: var(--white);
+      border-radius: 0 8px 8px 0;
+      padding: 20px 24px;
+      animation: slideUp 0.3s ease both;
+    }
+
+    .error-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #DC2626;
+      margin-bottom: 6px;
+    }
+
+    .error-message {
+      font-size: 13px;
+      color: var(--ink-3);
+      line-height: 1.7;
+    }
+
+    /* ========== RESULT ========== */
+    #resultSection {
+      display: none;
+    }
+
+    /* ========== ANIMATIONS ========== */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .stagger-item {
+      opacity: 0;
+      animation: slideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* ========== FOOTER ========== */
+    .site-footer {
+      text-align: center;
+      padding: 32px 24px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      color: var(--ink-4);
+      border-top: 1px solid var(--border);
+      background: var(--white);
+    }
+
+    .site-footer a {
+      color: var(--ink-3);
+      text-decoration: none;
+    }
+
+    .site-footer a:hover {
+      color: var(--ink-1);
+    }
+
+    /* ========== RESPONSIVE ========== */
+    @media (max-width: 768px) {
+      .hero-inner {
+        grid-template-columns: 1fr;
+        gap: 40px;
+      }
+
+      .hero-right {
+        display: none; /* モバイルではプレビューカード非表示 */
+      }
+
+      .landing-hero {
+        padding: 56px 20px 48px;
+      }
+
+      .navbar-inner {
+        padding: 0 20px;
+      }
+
+      .stat-item {
+        padding: 20px 20px;
+      }
+
+      .charts-section {
+        padding: 32px 16px 48px;
+      }
+
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-card.full-width {
+        grid-column: 1;
+      }
+    }
+
+    /* daisyUI 上書き防止 */
+    .join .input, .join .btn { height: 3rem; }
+  </style>
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="navbar-inner">
+      <div class="navbar-logo-mark">
+        <svg viewBox="0 0 14 14">
+          <polyline points="2,10 5,6 8,8 12,3"/>
+        </svg>
+      </div>
+      <span class="navbar-brand">note analytics</span>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <section class="landing-hero">
+    <div class="hero-inner">
+
+      <!-- 左カラム: コピー + フォーム -->
+      <div class="hero-left">
+        <div class="hero-eyebrow">DATA ANALYTICS FOR NOTE CREATORS</div>
+        <h1 class="hero-headline">あなたのnoteを解剖する</h1>
+        <p class="hero-sub">ユーザー名を入れるだけ。投稿パターンを可視化して、バズる法則を発見する。</p>
+
+        <div class="search-form">
+          <div class="search-prefix">note.com/</div>
+          <input
+            type="text"
+            id="usernameInput"
+            placeholder="techio_note"
+            autocomplete="off"
+            spellcheck="false"
+          >
+          <button id="analyzeBtn" onclick="startAnalysis()">分析する →</button>
+        </div>
+        <p class="hero-hint">例: note.com/techio_note → 「techio_note」と入力</p>
+      </div>
+
+      <!-- 右カラム: 分析結果プレビューカード（静的デモ） -->
+      <div class="hero-right">
+        <div class="preview-card">
+          <div class="preview-header">
+            <span class="preview-dot"></span>
+            <span class="preview-dot"></span>
+            <span class="preview-dot"></span>
+            <span class="preview-window-label">techio_note の分析</span>
+          </div>
+
+          <div class="preview-stat">
+            <span class="preview-label">BEST DAY</span>
+            <span class="preview-value">水曜日</span>
+            <span class="preview-sub">平均 7.0 いいね</span>
+          </div>
+
+          <svg viewBox="0 0 200 90" class="preview-chart">
+            <rect x="5"  y="55" width="20" height="25" fill="rgba(108,99,255,0.25)" rx="2"/>
+            <rect x="33" y="60" width="20" height="20" fill="rgba(108,99,255,0.25)" rx="2"/>
+            <rect x="61" y="10" width="20" height="70" fill="#6C63FF" rx="2"/>
+            <rect x="89" y="38" width="20" height="42" fill="rgba(108,99,255,0.25)" rx="2"/>
+            <rect x="117" y="45" width="20" height="35" fill="rgba(108,99,255,0.25)" rx="2"/>
+            <rect x="145" y="50" width="20" height="30" fill="rgba(108,99,255,0.25)" rx="2"/>
+            <rect x="173" y="53" width="20" height="27" fill="rgba(108,99,255,0.25)" rx="2"/>
+            <text x="15"  y="88" font-size="9" fill="#9CA3AF" text-anchor="middle" font-family="JetBrains Mono, monospace">月</text>
+            <text x="43"  y="88" font-size="9" fill="#9CA3AF" text-anchor="middle" font-family="JetBrains Mono, monospace">火</text>
+            <text x="71"  y="88" font-size="9" fill="#6C63FF" text-anchor="middle" font-family="JetBrains Mono, monospace" font-weight="700">水</text>
+            <text x="99"  y="88" font-size="9" fill="#9CA3AF" text-anchor="middle" font-family="JetBrains Mono, monospace">木</text>
+            <text x="127" y="88" font-size="9" fill="#9CA3AF" text-anchor="middle" font-family="JetBrains Mono, monospace">金</text>
+            <text x="155" y="88" font-size="9" fill="#9CA3AF" text-anchor="middle" font-family="JetBrains Mono, monospace">土</text>
+            <text x="183" y="88" font-size="9" fill="#9CA3AF" text-anchor="middle" font-family="JetBrains Mono, monospace">日</text>
+          </svg>
+
+          <div class="preview-footer">16本の記事を解析済み</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- LOADING -->
+  <div id="loadingSection">
+    <div class="loading-wrap">
+      <div class="spinner"></div>
+      <div class="loading-label" id="loadingProgress">データ取得を開始します...</div>
+      <div class="skeleton-shimmer skeleton-stats" style="width:100%; max-width:960px;"></div>
+      <div class="skeleton-shimmer skeleton-charts" style="width:100%; max-width:960px;"></div>
+    </div>
+  </div>
+
+  <!-- ERROR -->
+  <div id="errorSection">
+    <div class="error-wrap">
+      <div class="error-card">
+        <div class="error-title" id="errorTitle">エラーが発生しました</div>
+        <div class="error-message" id="errorMessage"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULT -->
+  <section id="resultSection">
+
+    <!-- 結果ヘッダー -->
+    <div class="result-header-bar stagger-item">
+      <div class="result-header-inner">
+        <h2 class="result-username" id="resultUsername"></h2>
+        <span class="result-badge" id="resultBadge"></span>
+      </div>
+    </div>
+
+    <!-- STATS BAR -->
+    <div class="stats-bar" id="summaryGrid"></div>
+
+    <!-- CHARTS -->
+    <div class="charts-section">
+      <div class="charts-section-inner">
+        <div class="section-heading">
+          <div class="section-label">ANALYSIS</div>
+          <div class="section-title">投稿パターンの分析</div>
+        </div>
+
+        <div class="charts-grid" id="chartsGrid">
+
+          <!-- TOP10いいね（フル幅） -->
+          <div class="chart-card full-width stagger-item" id="chartCard-top10">
+            <div class="chart-header">
+              <div class="chart-title">いいね数 TOP10 記事</div>
+              <div class="chart-sub">MOST LIKED ARTICLES</div>
+            </div>
+            <div class="chart-wrap" style="height: 320px;">
+              <canvas id="top10Chart"></canvas>
+            </div>
+          </div>
+
+          <!-- 曜日別 -->
+          <div class="chart-card stagger-item" id="chartCard-weekday">
+            <div class="chart-header">
+              <div class="chart-title">曜日別 平均いいね数</div>
+              <div class="chart-sub">BEST DAY TO POST</div>
+            </div>
+            <div class="chart-wrap" style="height: 240px;">
+              <canvas id="weekdayChart"></canvas>
+            </div>
+          </div>
+
+          <!-- 時間帯別 -->
+          <div class="chart-card stagger-item" id="chartCard-hour">
+            <div class="chart-header">
+              <div class="chart-title">時間帯別 平均いいね数</div>
+              <div class="chart-sub">BEST HOUR TO POST</div>
+            </div>
+            <div class="chart-wrap" style="height: 240px;">
+              <canvas id="hourChart"></canvas>
+            </div>
+          </div>
+
+          <!-- タイトル文字数 × いいね -->
+          <div class="chart-card stagger-item" id="chartCard-titleLength">
+            <div class="chart-header">
+              <div class="chart-title">タイトル文字数 × いいね数</div>
+              <div class="chart-sub">TITLE LENGTH VS LIKES</div>
+            </div>
+            <div class="chart-wrap" style="height: 240px;">
+              <canvas id="titleLengthChart"></canvas>
+            </div>
+          </div>
+
+          <!-- 有料/無料比較 -->
+          <div class="chart-card stagger-item" id="chartCard-paid">
+            <div class="chart-header">
+              <div class="chart-title">有料 / 無料 平均いいね数比較</div>
+              <div class="chart-sub">FREE VS PAID ARTICLES</div>
+            </div>
+            <div class="chart-wrap" style="height: 240px;">
+              <canvas id="paidChart"></canvas>
+            </div>
+          </div>
+
+          <!-- 月別投稿数（フル幅） -->
+          <div class="chart-card full-width stagger-item" id="chartCard-monthly">
+            <div class="chart-header">
+              <div class="chart-title">月別投稿数（過去12ヶ月）</div>
+              <div class="chart-sub">MONTHLY POST VOLUME</div>
+            </div>
+            <div class="chart-wrap" style="height: 220px;">
+              <canvas id="monthlyChart"></canvas>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <footer class="site-footer">
+    note analytics by
+    <a href="https://note.com/techio_note" target="_blank">チームてちお</a>
+    &nbsp;&nbsp;/&nbsp;&nbsp; データ取得はnote公式APIを使用
+  </footer>
+
+  <script>
+    // ===== 状態管理 =====
+    let chartInstances = {};
+
+    // ===== DOM参照 =====
+    const usernameInput = document.getElementById('usernameInput');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const loadingSection = document.getElementById('loadingSection');
+    const loadingProgress = document.getElementById('loadingProgress');
+    const errorSection = document.getElementById('errorSection');
+    const errorTitle = document.getElementById('errorTitle');
+    const errorMessage = document.getElementById('errorMessage');
+    const resultSection = document.getElementById('resultSection');
+
+    // Enterキーでも分析開始
+    usernameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') startAnalysis();
+    });
+
+    // ===== カウントアップアニメーション =====
+    function animateCount(el, target, duration = 1000, isFloat = false) {
+      const start = performance.now();
+      const update = (now) => {
+        const t = Math.min((now - start) / duration, 1);
+        const ease = 1 - Math.pow(1 - t, 3);
+        const val = ease * target;
+        el.textContent = isFloat ? val.toFixed(1) : Math.round(val).toLocaleString();
+        if (t < 1) requestAnimationFrame(update);
+      };
+      requestAnimationFrame(update);
+    }
+
+    // ===== stagger アニメーション =====
+    function applyStagger() {
+      const items = resultSection.querySelectorAll('.stagger-item');
+      items.forEach((el, i) => {
+        el.style.animationDelay = (i * 80) + 'ms';
+      });
+    }
+
+    // ===== セクション表示切り替え =====
+    function showSection(name) {
+      loadingSection.style.display = 'none';
+      errorSection.style.display = 'none';
+      resultSection.style.display = 'none';
+
+      if (name === 'loading') loadingSection.style.display = 'block';
+      if (name === 'error')   errorSection.style.display = 'block';
+      if (name === 'result')  resultSection.style.display = 'block';
+    }
+
+    function showError(title, message) {
+      errorTitle.textContent = title;
+      errorMessage.innerHTML = message;
+      showSection('error');
+    }
+
+    // ===== データ取得 =====
+    async function fetchAllArticles(username) {
+      const allArticles = [];
+      let page = 1;
+      let isLastPage = false;
+
+      while (!isLastPage) {
+        loadingProgress.textContent = `${page}ページ目を取得中... (${allArticles.length}件)`;
+
+        const directUrl = `https://note.com/api/v2/creators/${encodeURIComponent(username)}/contents?kind=note&page=${page}`;
+        const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(directUrl)}`;
+
+        let response;
+        try {
+          response = await fetch(proxyUrl, {
+            headers: { 'Accept': 'application/json' }
+          });
+        } catch (fetchError) {
+          try {
+            response = await fetch(directUrl, {
+              headers: { 'Accept': 'application/json' }
+            });
+          } catch (e) {
+            throw new Error('CORS');
+          }
+        }
+
+        if (response.status === 404) throw new Error('NOT_FOUND');
+        if (!response.ok) throw new Error(`HTTP_${response.status}`);
+
+        let json;
+        try {
+          json = await response.json();
+        } catch {
+          throw new Error('CORS');
+        }
+
+        const data = json.data;
+        if (!data || !data.contents) throw new Error('INVALID_RESPONSE');
+
+        allArticles.push(...data.contents);
+
+        isLastPage = data.isLastPage === true || data.contents.length === 0;
+        page++;
+
+        if (page > 50) break;
+
+        await sleep(200);
+      }
+
+      return allArticles;
+    }
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    // ===== 分析メイン =====
+    async function startAnalysis() {
+      const username = usernameInput.value.trim();
+      if (!username) {
+        usernameInput.focus();
+        return;
+      }
+
+      analyzeBtn.disabled = true;
+      showSection('loading');
+      loadingProgress.textContent = 'データ取得を開始します...';
+
+      Object.values(chartInstances).forEach(c => c.destroy());
+      chartInstances = {};
+
+      try {
+        const articles = await fetchAllArticles(username);
+
+        if (articles.length === 0) {
+          showError(
+            '記事が見つかりません',
+            `「${username}」さんにはまだ公開記事がないようです。<br>ユーザー名を確認してもう一度試してみてね。`
+          );
+          return;
+        }
+
+        renderResults(username, articles);
+        applyStagger();
+        showSection('result');
+
+      } catch (err) {
+        if (err.message === 'CORS') {
+          showError(
+            'CORSエラー: ブラウザの制限により直接取得できません',
+            'ブラウザのCORS制限により、このツールからnote APIへ直接アクセスできませんでした。<br>' +
+            '後日サーバー対応予定です。<br><br>' +
+            '<strong>回避策:</strong> ブラウザのCORSを無効化した状態（開発者向け）で再試行するか、' +
+            'サーバーサイドプロキシ対応までお待ちください。'
+          );
+        } else if (err.message === 'NOT_FOUND') {
+          showError(
+            'ユーザーが見つかりません',
+            `「${username}」というユーザーはnoteに存在しないようです。<br>スペルを確認してもう一度試してみてね。`
+          );
+        } else {
+          showError(
+            'エラーが発生しました',
+            `データの取得中にエラーが起きました（${err.message}）。<br>しばらく経ってからもう一度試してみてね。`
+          );
+        }
+      } finally {
+        analyzeBtn.disabled = false;
+      }
+    }
+
+    // ===== 日時パース（JST +09:00）=====
+    function parseJST(publishAt) {
+      return new Date(publishAt);
+    }
+
+    // ===== 結果レンダリング =====
+    function renderResults(username, articles) {
+      // ---------- サマリー計算 ----------
+      const totalArticles = articles.length;
+      const totalLikes = articles.reduce((s, a) => s + (a.likeCount || 0), 0);
+      const avgLikes = totalArticles > 0 ? totalLikes / totalArticles : 0;
+
+      const weekdayLikes = Array(7).fill(0);
+      const weekdayCounts = Array(7).fill(0);
+      const weekdayNames = ['日', '月', '火', '水', '木', '金', '土'];
+      const hourLikes = Array(24).fill(0);
+      const hourCounts = Array(24).fill(0);
+
+      articles.forEach(a => {
+        if (!a.publishAt) return;
+        const d = parseJST(a.publishAt);
+        const dow = d.getDay();
+        const hour = d.getHours();
+        const likes = a.likeCount || 0;
+        weekdayLikes[dow] += likes;
+        weekdayCounts[dow]++;
+        hourLikes[hour] += likes;
+        hourCounts[hour]++;
+      });
+
+      const weekdayAvg = weekdayLikes.map((l, i) =>
+        weekdayCounts[i] > 0 ? l / weekdayCounts[i] : 0
+      );
+      const hourAvg = hourLikes.map((l, i) =>
+        hourCounts[i] > 0 ? l / hourCounts[i] : 0
+      );
+
+      const bestDowIndex = weekdayAvg.indexOf(Math.max(...weekdayAvg));
+      const bestHour = hourAvg.indexOf(Math.max(...hourAvg));
+      const bestDow = weekdayNames[bestDowIndex];
+
+      // ---------- 結果ヘッダー ----------
+      document.getElementById('resultUsername').innerHTML =
+        `<span>${username}</span> の記事分析`;
+      document.getElementById('resultBadge').textContent =
+        `${totalArticles} ARTICLES ANALYZED`;
+
+      // ---------- STATS BAR ----------
+      const summaryGrid = document.getElementById('summaryGrid');
+      summaryGrid.innerHTML = '';
+
+      const summaryItems = [
+        {
+          label: 'TOTAL ARTICLES',
+          numericValue: totalArticles,
+          displayValue: totalArticles.toLocaleString(),
+          suffix: '本',
+          isHighlight: false,
+          isFloat: false,
+        },
+        {
+          label: 'TOTAL LIKES',
+          numericValue: totalLikes,
+          displayValue: totalLikes.toLocaleString(),
+          suffix: '',
+          isHighlight: false,
+          isFloat: false,
+        },
+        {
+          label: 'AVG LIKES / ARTICLE',
+          numericValue: avgLikes,
+          displayValue: avgLikes.toFixed(1),
+          suffix: '',
+          isHighlight: false,
+          isFloat: true,
+        },
+        {
+          label: 'BEST DAY',
+          numericValue: null,
+          displayValue: `${bestDow}曜日`,
+          suffix: '',
+          isHighlight: true,
+          isFloat: false,
+        },
+        {
+          label: 'BEST HOUR',
+          numericValue: null,
+          displayValue: `${bestHour}時台`,
+          suffix: '',
+          isHighlight: true,
+          isFloat: false,
+        },
+      ];
+
+      summaryItems.forEach((item, idx) => {
+        const el = document.createElement('div');
+        el.className = 'stat-item stagger-item' + (item.isHighlight ? ' highlight' : '');
+        el.style.animationDelay = (idx * 50) + 'ms';
+
+        el.innerHTML = `
+          <div class="stat-label">${item.label}</div>
+          <div class="stat-value">
+            ${item.numericValue !== null
+              ? `<span class="count-num">0</span>${item.suffix ? '<span style="font-size:0.5em;font-weight:700;color:var(--ink-3);margin-left:4px;">' + item.suffix + '</span>' : ''}`
+              : item.displayValue
+            }
+          </div>
+        `;
+        summaryGrid.appendChild(el);
+
+        if (item.numericValue !== null) {
+          const numEl = el.querySelector('.count-num');
+          setTimeout(() => {
+            animateCount(numEl, item.numericValue, 900, item.isFloat);
+          }, idx * 50 + 100);
+        }
+      });
+
+      // ---------- グラフ描画 ----------
+      drawTop10Chart(articles);
+      drawWeekdayChart(weekdayNames, weekdayAvg, weekdayCounts);
+      drawHourChart(hourAvg, hourCounts);
+      drawTitleLengthChart(articles);
+      drawPaidChart(articles);
+      drawMonthlyChart(articles);
+    }
+
+    // ===== グラフ共通設定 =====
+    const baseFont = {
+      family: "'Noto Sans JP', sans-serif",
+    };
+
+    const tooltipDefaults = {
+      backgroundColor: '#0A0A0A',
+      titleColor: '#FFFFFF',
+      bodyColor: '#D1D5DB',
+      padding: 12,
+      cornerRadius: 6,
+      titleFont: { ...baseFont, size: 13, weight: 'bold' },
+      bodyFont: { ...baseFont, size: 12 },
+      borderColor: 'rgba(108,99,255,0.2)',
+      borderWidth: 1,
+    };
+
+    function baseBarOptions(xLabel, yLabel) {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: tooltipDefaults,
+        },
+        scales: {
+          x: {
+            ticks: { font: { ...baseFont, size: 12 }, color: '#9CA3AF' },
+            grid: { display: false, drawBorder: false },
+            ...(xLabel ? { title: { display: true, text: xLabel, font: { ...baseFont, size: 11 }, color: '#9CA3AF' } } : {}),
+          },
+          y: {
+            ticks: { font: { ...baseFont, size: 12 }, color: '#9CA3AF' },
+            grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false },
+            ...(yLabel ? { title: { display: true, text: yLabel, font: { ...baseFont, size: 11 }, color: '#9CA3AF' } } : {}),
+          },
+        },
+      };
+    }
+
+    // ===== TOP10グラフ =====
+    function drawTop10Chart(articles) {
+      const sorted = [...articles]
+        .sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0))
+        .slice(0, 10);
+
+      const labels = sorted.map((a) => {
+        const title = a.name || '（タイトルなし）';
+        return title.length > 22 ? title.slice(0, 21) + '…' : title;
+      });
+      const likes = sorted.map(a => a.likeCount || 0);
+
+      const maxVal = Math.max(...likes);
+      const bgColors = likes.map(v => v === maxVal ? '#6C63FF' : 'rgba(108,99,255,0.25)');
+
+      const ctx = document.getElementById('top10Chart').getContext('2d');
+      chartInstances.top10 = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: 'いいね数',
+            data: likes,
+            backgroundColor: bgColors,
+            borderRadius: 4,
+            borderSkipped: false,
+          }],
+        },
+        options: {
+          ...baseBarOptions(null, 'いいね数'),
+          indexAxis: 'y',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              ...tooltipDefaults,
+              callbacks: {
+                label: ctx => ` ${ctx.parsed.x} いいね`,
+                title: (items) => {
+                  const idx = items[0].dataIndex;
+                  return (sorted[idx].name || '').slice(0, 50);
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { font: { ...baseFont, size: 12 }, color: '#9CA3AF' },
+              grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false },
+            },
+            y: {
+              ticks: { font: { ...baseFont, size: 12 }, color: '#9CA3AF' },
+              grid: { display: false, drawBorder: false },
+            },
+          },
+        },
+      });
+    }
+
+    // ===== 曜日別グラフ =====
+    function drawWeekdayChart(weekdayNames, weekdayAvg, weekdayCounts) {
+      const order = [1, 2, 3, 4, 5, 6, 0];
+      const labels = order.map(i => weekdayNames[i]);
+      const data = order.map(i => parseFloat(weekdayAvg[i].toFixed(2)));
+      const counts = order.map(i => weekdayCounts[i]);
+
+      const max = Math.max(...data);
+      const colors = data.map(v => v === max ? '#6C63FF' : 'rgba(108,99,255,0.25)');
+
+      const ctx = document.getElementById('weekdayChart').getContext('2d');
+      chartInstances.weekday = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: '平均いいね数',
+            data,
+            backgroundColor: colors,
+            borderRadius: 4,
+            borderSkipped: false,
+          }],
+        },
+        options: {
+          ...baseBarOptions(null, '平均いいね数'),
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              ...tooltipDefaults,
+              callbacks: {
+                label: (ctx) => ` ${ctx.parsed.y.toFixed(1)} いいね`,
+                afterLabel: (ctx) => ` 投稿数: ${counts[ctx.dataIndex]}件`,
+              }
+            }
+          }
+        },
+      });
+    }
+
+    // ===== 時間帯別グラフ =====
+    function drawHourChart(hourAvg, hourCounts) {
+      const labels = Array.from({length: 24}, (_, i) => `${i}時`);
+      const data = hourAvg.map(v => parseFloat(v.toFixed(2)));
+
+      const maxVal = Math.max(...data);
+      const colors = data.map(v => v === maxVal && v > 0 ? '#6C63FF' : 'rgba(108,99,255,0.25)');
+
+      const ctx = document.getElementById('hourChart').getContext('2d');
+      chartInstances.hour = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: '平均いいね数',
+            data,
+            backgroundColor: colors,
+            borderRadius: 3,
+            borderSkipped: false,
+          }],
+        },
+        options: {
+          ...baseBarOptions(null, '平均いいね数'),
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              ...tooltipDefaults,
+              callbacks: {
+                label: (ctx) => ` ${ctx.parsed.y.toFixed(1)} いいね`,
+                afterLabel: (ctx) => ` 投稿数: ${hourCounts[ctx.dataIndex]}件`,
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: {
+                font: { ...baseFont, size: 10 },
+                color: '#9CA3AF',
+                maxRotation: 0,
+                callback: (val, i) => i % 3 === 0 ? `${i}時` : '',
+              },
+              grid: { display: false, drawBorder: false },
+            },
+            y: {
+              ticks: { font: { ...baseFont, size: 11 }, color: '#9CA3AF' },
+              grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false },
+            },
+          },
+        },
+      });
+    }
+
+    // ===== タイトル文字数 × いいね散布図 =====
+    function drawTitleLengthChart(articles) {
+      const points = articles
+        .filter(a => a.name && a.publishAt)
+        .map(a => ({
+          x: a.name.length,
+          y: a.likeCount || 0,
+        }));
+
+      const ctx = document.getElementById('titleLengthChart').getContext('2d');
+      chartInstances.titleLength = new Chart(ctx, {
+        type: 'scatter',
+        data: {
+          datasets: [{
+            label: '記事',
+            data: points,
+            backgroundColor: 'rgba(108, 99, 255, 0.35)',
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBorderColor: '#6C63FF',
+            pointBorderWidth: 1,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              ...tooltipDefaults,
+              callbacks: {
+                label: ctx => ` 文字数:${ctx.parsed.x}文字 / ${ctx.parsed.y}いいね`,
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: 'タイトル文字数', font: { ...baseFont, size: 11 }, color: '#9CA3AF' },
+              ticks: { font: { ...baseFont, size: 11 }, color: '#9CA3AF' },
+              grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false },
+            },
+            y: {
+              title: { display: true, text: 'いいね数', font: { ...baseFont, size: 11 }, color: '#9CA3AF' },
+              ticks: { font: { ...baseFont, size: 11 }, color: '#9CA3AF' },
+              grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false },
+            },
+          },
+        },
+      });
+    }
+
+    // ===== 有料/無料比較グラフ =====
+    function drawPaidChart(articles) {
+      const freeArticles = articles.filter(a => !a.price || a.price === 0);
+      const paidArticles = articles.filter(a => a.price && a.price > 0);
+
+      const freeAvg = freeArticles.length > 0
+        ? freeArticles.reduce((s, a) => s + (a.likeCount || 0), 0) / freeArticles.length
+        : 0;
+      const paidAvg = paidArticles.length > 0
+        ? paidArticles.reduce((s, a) => s + (a.likeCount || 0), 0) / paidArticles.length
+        : 0;
+
+      const ctx = document.getElementById('paidChart').getContext('2d');
+      chartInstances.paid = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: [
+            `無料記事\n(${freeArticles.length}本)`,
+            `有料記事\n(${paidArticles.length}本)`,
+          ],
+          datasets: [{
+            label: '平均いいね数',
+            data: [
+              parseFloat(freeAvg.toFixed(2)),
+              parseFloat(paidAvg.toFixed(2)),
+            ],
+            backgroundColor: ['rgba(108,99,255,0.25)', '#6C63FF'],
+            borderRadius: 4,
+            borderSkipped: false,
+          }],
+        },
+        options: {
+          ...baseBarOptions(null, '平均いいね数'),
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              ...tooltipDefaults,
+              callbacks: {
+                label: ctx => ` 平均 ${ctx.parsed.y.toFixed(1)} いいね`,
+              }
+            }
+          }
+        },
+      });
+    }
+
+    // ===== 月別投稿数グラフ =====
+    function drawMonthlyChart(articles) {
+      const now = new Date();
+      const months = [];
+      for (let i = 11; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        months.push({
+          label: `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}`,
+          year: d.getFullYear(),
+          month: d.getMonth(),
+          count: 0,
+        });
+      }
+
+      articles.forEach(a => {
+        if (!a.publishAt) return;
+        const d = parseJST(a.publishAt);
+        const target = months.find(m => m.year === d.getFullYear() && m.month === d.getMonth());
+        if (target) target.count++;
+      });
+
+      const labels = months.map(m => m.label);
+      const data = months.map(m => m.count);
+
+      const ctx = document.getElementById('monthlyChart').getContext('2d');
+      chartInstances.monthly = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            label: '投稿数',
+            data,
+            backgroundColor: 'rgba(108,99,255,0.35)',
+            borderRadius: 4,
+            borderSkipped: false,
+          }],
+        },
+        options: {
+          ...baseBarOptions(null, '投稿数（本）'),
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              ...tooltipDefaults,
+              callbacks: {
+                label: ctx => ` ${ctx.parsed.y}本`,
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: {
+                font: { ...baseFont, size: 11 },
+                color: '#9CA3AF',
+                maxRotation: 45,
+              },
+              grid: { display: false, drawBorder: false },
+            },
+            y: {
+              ticks: {
+                font: { ...baseFont, size: 11 },
+                color: '#9CA3AF',
+                stepSize: 1,
+              },
+              grid: { color: 'rgba(0,0,0,0.04)', drawBorder: false },
+            },
+          },
+        },
+      });
+    }
+  </script>
+
+</body>
+</html>
